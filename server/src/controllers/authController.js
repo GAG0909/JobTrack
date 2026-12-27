@@ -9,6 +9,7 @@ const createToken = (userId) => {
   }
 
   return jwt.sign({ userId: userId.toString() }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: '7d',
   })
 }
@@ -51,6 +52,10 @@ export const login = async (req, res) => {
 
   if (!email || !password) {
     return res.status(400).json({ message: 'Email and password are required.' })
+  }
+
+  if (password.length < 8 || password.length > 128) {
+    return res.status(401).json({ message: 'Email or password is incorrect.' })
   }
 
   const user = await User.findOne({ email }).select('+password')

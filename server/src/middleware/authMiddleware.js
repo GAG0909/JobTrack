@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken'
+import mongoose from 'mongoose'
 import User from '../models/User.js'
 
 const authenticate = async (req, res, next) => {
@@ -13,19 +14,29 @@ const authenticate = async (req, res, next) => {
     return res.status(500).json({ message: 'Authentication is not configured.' })
   }
 
+  let payload
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET)
-    const user = await User.findById(payload.userId).select('_id name email')
-
-    if (!user) {
-      return res.status(401).json({ message: 'The account for this token no longer exists.' })
-    }
-
-    req.user = user
-    return next()
+    payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] })
   } catch {
     return res.status(401).json({ message: 'Authentication token is invalid or expired.' })
   }
+
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    typeof payload.userId !== 'string' ||
+    !mongoose.isObjectIdOrHexString(payload.userId)
+  ) {
+    return res.status(401).json({ message: 'Authentication token is invalid or expired.' })
+  }
+
+  const user = await User.findById(payload.userId).select('_id name email')
+  if (!user) {
+    return res.status(401).json({ message: 'The account for this token no longer exists.' })
+  }
+
+  req.user = user
+  return next()
 }
 
 export default authenticate

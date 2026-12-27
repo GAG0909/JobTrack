@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import helmet from 'helmet'
 import mongoose from 'mongoose'
 import applicationRoutes from './routes/applicationRoutes.js'
 import authRoutes from './routes/authRoutes.js'
@@ -8,6 +9,7 @@ import { errorHandler, notFound } from './middleware/errorMiddleware.js'
 
 const app = express()
 
+app.use(helmet())
 app.use(
   cors({
     origin: process.env.CLIENT_URL || 'http://localhost:5173',

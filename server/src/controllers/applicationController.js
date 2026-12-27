@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import JobApplication, {
   APPLICATION_STATUSES,
   JOB_TYPES,
@@ -31,12 +32,29 @@ const reject = (message) => {
 
 const parseDate = (value, field, allowEmpty = false) => {
   if (allowEmpty && (value === null || value === '')) return null
+  if (typeof value !== 'string') reject(`${field} must be a valid date.`)
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) reject(`${field} must be a valid date.`)
+  const datePart = value.slice(0, 10)
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
+  const dateTime =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+      value,
+    )
+  const calendarDate = new Date(`${datePart}T00:00:00.000Z`)
+  const hasValidCalendarDate =
+    !Number.isNaN(calendarDate.getTime()) && calendarDate.toISOString().slice(0, 10) === datePart
+
+  if (
+    Number.isNaN(date.getTime()) ||
+    !hasValidCalendarDate ||
+    (!dateOnly && !dateTime)
+  ) {
+    reject(`${field} must be a valid date.`)
+  }
   return date
 }
 
-const validateApplicationInput = (body, partial = false) => {
+export const validateApplicationInput = (body, partial = false) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     reject('Request body must be a JSON object.')
   }
@@ -80,7 +98,14 @@ const validateApplicationInput = (body, partial = false) => {
     if (field === 'jobLink' && trimmedValue) {
       try {
         const url = new URL(trimmedValue)
-        if (!['http:', 'https:'].includes(url.protocol)) reject('Job link must use HTTP or HTTPS.')
+        if (
+          !['http:', 'https:'].includes(url.protocol) ||
+          !url.hostname ||
+          url.username ||
+          url.password
+        ) {
+          reject('Job link must be a valid HTTP or HTTPS URL.')
+        }
       } catch {
         reject('Job link must be a valid HTTP or HTTPS URL.')
       }
@@ -139,12 +164,14 @@ export const createApplication = async (req, res) => {
 }
 
 export const getApplication = async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) reject('Application ID is invalid.')
   const application = await JobApplication.findOne({ _id: req.params.id, userId: req.user._id })
   if (!application) return res.status(404).json({ message: 'Application not found.' })
   return res.status(200).json({ application })
 }
 
 export const updateApplication = async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) reject('Application ID is invalid.')
   const values = validateApplicationInput(req.body, true)
   const application = await JobApplication.findOne({ _id: req.params.id, userId: req.user._id })
   if (!application) return res.status(404).json({ message: 'Application not found.' })
@@ -155,6 +182,7 @@ export const updateApplication = async (req, res) => {
 }
 
 export const deleteApplication = async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) reject('Application ID is invalid.')
   const application = await JobApplication.findOneAndDelete({
     _id: req.params.id,
     userId: req.user._id,
