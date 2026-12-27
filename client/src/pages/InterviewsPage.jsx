@@ -3,11 +3,13 @@ import { CalendarDays, MapPin } from 'lucide-react'
 import api from '../services/api'
 import StatusBadge from '../components/StatusBadge'
 import { apiErrorMessage } from '../utils/apiError'
+import { formatDateOnly, getLocalDateKey, toInputDate } from '../utils/date'
 
 export default function InterviewsPage() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [today] = useState(getLocalDateKey)
 
   useEffect(() => {
     api.get('/applications', { params: { limit: 100, sortBy: 'interviewDate', order: 'asc' } })
@@ -16,10 +18,9 @@ export default function InterviewsPage() {
       .finally(() => setLoading(false))
   }, [])
 
-  const now = new Date()
-  const upcoming = applications.filter((item) => new Date(item.interviewDate) >= now).sort((a, b) => new Date(a.interviewDate) - new Date(b.interviewDate))
-  const past = applications.filter((item) => new Date(item.interviewDate) < now).sort((a, b) => new Date(b.interviewDate) - new Date(a.interviewDate))
-  const formatDate = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const upcoming = applications.filter((item) => toInputDate(item.interviewDate) >= today).sort((a, b) => toInputDate(a.interviewDate).localeCompare(toInputDate(b.interviewDate)))
+  const past = applications.filter((item) => toInputDate(item.interviewDate) < today).sort((a, b) => toInputDate(b.interviewDate).localeCompare(toInputDate(a.interviewDate)))
+  const formatDate = (value) => formatDateOnly(value)
   const Card = ({ item }) => <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-slate-900">{item.company}</p><p className="text-sm text-slate-500">{item.jobTitle}</p></div><StatusBadge status={item.status} /></div><div className="mt-4 space-y-2 text-sm text-slate-600"><p className="flex items-center gap-2"><CalendarDays size={16} className="text-indigo-500" />{formatDate(item.interviewDate)}</p>{item.location && <p className="flex items-center gap-2"><MapPin size={16} />{item.location}</p>}</div></div>
 
   return (

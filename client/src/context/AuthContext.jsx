@@ -1,17 +1,17 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../services/api'
-
-const AuthContext = createContext(null)
+import AuthContext from './AuthContextValue'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
+    if (!localStorage.getItem('jobtrack_token')) return null
     try { return JSON.parse(localStorage.getItem('jobtrack_user')) || null } catch { return null }
   })
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('jobtrack_token')))
 
   useEffect(() => {
     const token = localStorage.getItem('jobtrack_token')
-    if (!token) { setLoading(false); return }
+    if (!token) return
     api.get('/auth/profile')
       .then(({ data }) => {
         setUser(data.user)
@@ -37,5 +37,3 @@ export function AuthProvider({ children }) {
   }
   return <AuthContext.Provider value={{ user, loading, authenticate, logout }}>{children}</AuthContext.Provider>
 }
-
-export const useAuth = () => useContext(AuthContext)

@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BriefcaseBusiness, CalendarDays, Clock3, Plus, Trophy } from 'lucide-react'
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts'
 import api from '../services/api'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import StatusBadge from '../components/StatusBadge'
 import { apiErrorMessage } from '../utils/apiError'
+import { formatDateOnly, getLocalDateKey, toInputDate } from '../utils/date'
+import { STATUSES } from '../utils/applicationOptions'
 
-const colors = { Applied: '#6366f1', Interview: '#f59e0b', Offer: '#8b5cf6', Selected: '#10b981', Rejected: '#ef4444' }
+const StatusChart = lazy(() => import('../components/StatusChart'))
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -16,6 +17,7 @@ export default function DashboardPage() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [today] = useState(getLocalDateKey)
 
   useEffect(() => {
     Promise.all([api.get('/dashboard/stats'), api.get('/applications', { params: { limit: 100, sortBy: 'applicationDate', order: 'desc' } })])
@@ -34,10 +36,8 @@ export default function DashboardPage() {
     ['Interviews', counts.Interview ?? 0, CalendarDays, 'text-amber-600 bg-amber-50'],
     ['Offers', counts.Offer ?? 0, Trophy, 'text-violet-600 bg-violet-50'],
   ]
-  const chartData = Object.entries(counts).map(([name, value]) => ({ name, value }))
-  const now = new Date()
-  const upcoming = applications.filter((item) => item.interviewDate && new Date(item.interviewDate) >= now).sort((a, b) => new Date(a.interviewDate) - new Date(b.interviewDate)).slice(0, 5)
-  const formatDate = (value) => value ? new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—'
+  const chartData = STATUSES.map((name) => ({ name, value: counts[name] ?? 0 }))
+  const upcoming = applications.filter((item) => item.interviewDate && toInputDate(item.interviewDate) >= today).sort((a, b) => toInputDate(a.interviewDate).localeCompare(toInputDate(b.interviewDate))).slice(0, 5)
 
   if (loading) return <div className="py-20 text-center text-slate-500">Loading dashboard...</div>
   return (
@@ -57,14 +57,14 @@ export default function DashboardPage() {
         </section>
         <section className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-900">Status overview</h2>
-          <div className="h-64">
-            {chartData.some((item) => item.value > 0) ? <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={chartData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3}>{chartData.map((entry) => <Cell key={entry.name} fill={colors[entry.name]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer> : <div className="grid h-full place-items-center text-sm text-slate-500">No status data</div>}
-          </div>
+          <Suspense fallback={<div className="grid h-64 place-items-center text-sm text-slate-500">Loading chart...</div>}>
+            <StatusChart data={chartData} />
+          </Suspense>
         </section>
       </div>
       <section className="mt-5 rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-slate-900">Upcoming interviews</h2>
-        {upcoming.length ? <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{upcoming.map((item) => <div key={item._id} className="rounded-lg border p-4"><p className="font-medium text-slate-900">{item.company}</p><p className="text-sm text-slate-500">{item.jobTitle}</p><p className="mt-3 flex items-center gap-2 text-sm text-indigo-600"><CalendarDays size={16} />{formatDate(item.interviewDate)}</p></div>)}</div> : <p className="py-8 text-center text-sm text-slate-500">No upcoming interviews scheduled.</p>}
+        {upcoming.length ? <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{upcoming.map((item) => <div key={item._id} className="rounded-lg border p-4"><p className="font-medium text-slate-900">{item.company}</p><p className="text-sm text-slate-500">{item.jobTitle}</p><p className="mt-3 flex items-center gap-2 text-sm text-indigo-600"><CalendarDays size={16} />{formatDateOnly(item.interviewDate)}</p></div>)}</div> : <p className="py-8 text-center text-sm text-slate-500">No upcoming interviews scheduled.</p>}
       </section>
     </div>
   )

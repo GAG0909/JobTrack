@@ -1,6 +1,6 @@
 import { LogOut, Mail, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 
 export default function ProfilePage() {
   const { user, logout } = useAuth()

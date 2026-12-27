@@ -1,21 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
+import { JOB_TYPES, STATUSES } from '../utils/applicationOptions'
+import { getLocalDateKey, toInputDate } from '../utils/date'
 
-export const JOB_TYPES = ['Internship', 'Full-time', 'Part-time', 'Contract']
-export const STATUSES = ['Applied', 'Interview', 'Offer', 'Selected', 'Rejected']
+const empty = () => ({ company: '', jobTitle: '', location: '', jobType: 'Full-time', status: 'Applied', applicationDate: getLocalDateKey(), interviewDate: '', jobLink: '', notes: '' })
 
-const toInputDate = (value) => value ? new Date(value).toISOString().slice(0, 10) : ''
-const empty = { company: '', jobTitle: '', location: '', jobType: 'Full-time', status: 'Applied', applicationDate: new Date().toISOString().slice(0, 10), interviewDate: '', jobLink: '', notes: '' }
+const applicationToForm = (application) => application ? {
+  company: application.company || '', jobTitle: application.jobTitle || '', location: application.location || '',
+  jobType: application.jobType, status: application.status, applicationDate: toInputDate(application.applicationDate),
+  interviewDate: toInputDate(application.interviewDate), jobLink: application.jobLink || '', notes: application.notes || '',
+} : empty()
 
 export default function ApplicationForm({ application, onSubmit, onClose, submitting, error }) {
-  const [form, setForm] = useState(empty)
-  useEffect(() => {
-    setForm(application ? {
-      company: application.company || '', jobTitle: application.jobTitle || '', location: application.location || '',
-      jobType: application.jobType, status: application.status, applicationDate: toInputDate(application.applicationDate),
-      interviewDate: toInputDate(application.interviewDate), jobLink: application.jobLink || '', notes: application.notes || '',
-    } : empty)
-  }, [application])
+  const [form, setForm] = useState(() => applicationToForm(application))
 
   const set = (field) => (event) => setForm({ ...form, [field]: event.target.value })
   const submit = (event) => {
@@ -26,10 +23,10 @@ export default function ApplicationForm({ application, onSubmit, onClose, submit
   const input = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500'
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-3">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b px-5 py-4"><h2 className="text-lg font-semibold text-slate-900">{application ? 'Edit application' : 'Add application'}</h2><button type="button" onClick={onClose} aria-label="Close"><X /></button></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="application-form-title" className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b px-5 py-4"><h2 id="application-form-title" className="text-lg font-semibold text-slate-900">{application ? 'Edit application' : 'Add application'}</h2><button type="button" onClick={onClose} aria-label="Close"><X /></button></div>
         <form onSubmit={submit} className="p-5">
-          {error && <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+          {error && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-slate-700">Company name<input required maxLength={120} value={form.company} onChange={set('company')} className={input} /></label>
             <label className="text-sm font-medium text-slate-700">Job title<input required maxLength={120} value={form.jobTitle} onChange={set('jobTitle')} className={input} /></label>
